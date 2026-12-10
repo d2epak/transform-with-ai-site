@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Darbar Player · Raag Ahir Bhairav (Tarana) — Private Review</title>
+<style>
+  :root { --bg:#07090e; --card:#0f131c; --border:rgba(212,175,55,.28); --gold:#d4af37; --ink:#f8fafc; --muted:#94a3b8; --err:#fb7185; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; display:grid; place-items:center; background:radial-gradient(circle at top,#141926,#07090e 65%); color:var(--ink); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; padding:20px; }
+  .gate { width:min(440px,100%); background:var(--card); border:1px solid var(--border); border-radius:14px; padding:28px; box-shadow:0 24px 60px rgba(0,0,0,.6); }
+  .eyebrow { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); font-weight:700; margin-bottom:6px; }
+  h1 { font-size:22px; font-weight:700; margin-bottom:8px; }
+  .sub { color:var(--muted); font-size:13.5px; margin-bottom:20px; }
+  .row { display:flex; gap:8px; }
+  input[type=password], input[type=text] { flex:1; min-width:0; padding:11px 13px; border-radius:8px; border:1px solid rgba(255,255,255,.16); background:#090c12; color:var(--ink); font-size:15px; outline:none; }
+  input:focus { border-color:var(--gold); }
+  button { padding:11px 16px; border-radius:8px; border:1px solid var(--border); background:var(--gold); color:#090c12; font-weight:700; font-size:14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--muted); }
+  button:disabled { opacity:.55; cursor:wait; }
+  .status { margin-top:14px; font-size:13px; color:var(--muted); min-height:20px; }
+  .status.err { color:var(--err); }
+  .prog { margin-top:10px; height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; display:none; }
+  .prog > i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#b48b22,#f6e7b0); transition:width .15s ease; }
+  .fine { margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main class="gate" id="gateCard">
+  <div class="eyebrow">Private Review Preview · AES-256-GCM</div>
+  <h1>Tarana in Raag Ahir Bhairav — Veena Sahasrabuddhe</h1>
+  <p class="sub">Enter your review access code to decrypt the interactive player and video directly in your browser.</p>
+  <form id="gateForm" autocomplete="off">
+    <div class="row">
+      <input id="codeInput" type="password" placeholder="Access code" required autofocus>
+      <button type="button" class="ghost" id="toggleVis" aria-label="Show code">Show</button>
+      <button type="submit" id="unlockBtn">Unlock</button>
+    </div>
+  </form>
+  <div class="status" id="gateStatus" role="status"></div>
+  <div class="prog" id="gateProg"><i id="gateBar"></i></div>
+  <div class="fine">Zero-server decryption via WebCrypto. Nothing leaves your browser unless you submit feedback.</div>
+</main>
+<script id="gateManifest" type="application/json">{"title":"Darbar Player \u00b7 Raag Ahir Bhairav (Tarana) \u2014 Private Review","unlockedTitle":"Tarana in Raag Ahir Bhairav \u2014 Veena Sahasrabuddhe","salt":"hlEFbuL0wkrtOhKu6nZbPw==","iters":600000,"html":"player.enc","htmlBytes":785551,"chunks":["m0.enc"],"totalMediaBytes":11774444,"mediaMime":"audio/mpeg"}</script>
+<script>
+(function(){
+  const M = JSON.parse(document.getElementById('gateManifest').textContent);
+  const SKEY = 'darbarGateCode:' + location.pathname;
+  const form = document.getElementById('gateForm');
+  const inp = document.getElementById('codeInput');
+  const btn = document.getElementById('unlockBtn');
+  const vis = document.getElementById('toggleVis');
+  const st = document.getElementById('gateStatus');
+  const prog = document.getElementById('gateProg');
+  const bar = document.getElementById('gateBar');
+  let activeUrls = [];
+
+  vis.addEventListener('click', () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    vis.textContent = show ? 'Hide' : 'Show';
+  });
+
+  function b64ToBytes(s) {
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function deriveAesKey(code) {
+    const enc = new TextEncoder().encode(code.trim());
+    const baseKey = await crypto.subtle.importKey('raw', enc, 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64ToBytes(M.salt), iterations: M.iters, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+  }
+
+  async function decryptEncBuffer(key, buf) {
+    const bytes = new Uint8Array(buf);
+    const iv = bytes.slice(0, 12);
+    const ct = bytes.slice(12);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  }
+
+  async function fetchWithProgress(url, onBytes) {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' fetching ' + url);
+    if (!res.body || !res.body.getReader) {
+      const ab = await res.arrayBuffer();
+      onBytes(ab.byteLength);
+      return ab;
+    }
+    const reader = res.body.getReader();
+    const parts = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      total += value.byteLength;
+      onBytes(value.byteLength);
+    }
+    const merged = new Uint8Array(total);
+    let off = 0;
+    for (const p of parts) { merged.set(p, off); off += p.byteLength; }
+    return merged.buffer;
+  }
+
+  async function gunzipToText(buf) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('This browser lacks DecompressionStream; please use Chrome, Safari 16.4+, Edge, or Firefox.');
+    }
+    const ds = new DecompressionStream('gzip');
+    const stream = new Blob([buf]).stream().pipeThrough(ds);
+    return new Response(stream).text();
+  }
+
+  function setStatus(msg, isErr) {
+    st.textContent = msg;
+    st.className = isErr ? 'status err' : 'status';
+  }
+
+  async function unlockWithCode(code) {
+    if (!code || !code.trim()) return;
+    btn.disabled = true; inp.disabled = true;
+    prog.style.display = 'block'; bar.style.width = '4%';
+    setStatus('Verifying access code…');
+    try {
+      const key = await deriveAesKey(code);
+      const htmlEnc = await fetchWithProgress(M.html, () => {});
+      let htmlGz;
+      try {
+        htmlGz = await decryptEncBuffer(key, htmlEnc);
+      } catch (e) {
+        sessionStorage.removeItem(SKEY);
+        throw new Error('Invalid access code.');
+      }
+      bar.style.width = '12%';
+      setStatus('Access verified. Decompressing player…');
+      const rawHtml = await gunzipToText(htmlGz);
+      try { sessionStorage.setItem(SKEY, code.trim()); } catch (_) {}
+
+      let loadedBytes = 0;
+      const totalBytes = Math.max(1, M.totalMediaBytes || 1);
+      const mediaParts = [];
+      for (let i = 0; i < M.chunks.length; i++) {
+        setStatus('Decrypting performance video (' + (i + 1) + '/' + M.chunks.length + ')…');
+        const encBuf = await fetchWithProgress(M.chunks[i], n => {
+          loadedBytes += n;
+          const pct = Math.min(96, 12 + Math.round((loadedBytes / totalBytes) * 84));
+          bar.style.width = pct + '%';
+        });
+        const plainChunk = await decryptEncBuffer(key, encBuf);
+        mediaParts.push(plainChunk);
+      }
+
+      bar.style.width = '99%';
+      setStatus('Launching Darbar Player…');
+      const mediaBlob = new Blob(mediaParts, { type: M.mediaMime || 'video/mp4' });
+      const mediaUrl = URL.createObjectURL(mediaBlob);
+      const inject = '<script>window.__DARBAR_HYDRATED_MEDIA_URL=' + JSON.stringify(mediaUrl) + ';<\/script>';
+      const hydratedHtml = rawHtml.replace(/<head([^>]*)>/i, '<head$1>' + inject);
+      const pageBlob = new Blob([hydratedHtml], { type: 'text/html;charset=utf-8' });
+      const pageUrl = URL.createObjectURL(pageBlob);
+      activeUrls = [mediaUrl, pageUrl];
+
+      const frame = document.createElement('iframe');
+      frame.src = pageUrl;
+      frame.allow = 'microphone; autoplay; clipboard-write; fullscreen';
+      frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#07090e;z-index:9999';
+      document.body.innerHTML = '';
+      document.body.style.padding = '0';
+      document.body.appendChild(frame);
+      document.title = M.unlockedTitle || document.title;
+    } catch (err) {
+      setStatus(err && err.message ? err.message : 'Unable to unlock.', true);
+      prog.style.display = 'none';
+      btn.disabled = false; inp.disabled = false;
+      inp.focus(); inp.select();
+    }
+  }
+
+  window.addEventListener('message', ev => {
+    if (ev && ev.data && ev.data.type === 'darbar-lock') {
+      try { sessionStorage.removeItem(SKEY); } catch (_) {}
+      activeUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
+      location.reload();
+    }
+  });
+
+  form.addEventListener('submit', e => { e.preventDefault(); unlockWithCode(inp.value); });
+  try {
+    const cached = sessionStorage.getItem(SKEY);
+    if (cached) { inp.value = cached; unlockWithCode(cached); }
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>
