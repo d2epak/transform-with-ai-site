@@ -133,6 +133,15 @@
     prog.style.display = 'block'; bar.style.width = '4%';
     setStatus('Verifying access code…');
     try {
+      // Self-heal against stale cached index.html (old salt) after republishes:
+      // always re-fetch the manifest through the CDN with a cache-buster first.
+      try {
+        const fresh = await fetch(location.pathname + '?cb=' + Date.now(), { cache: 'no-store' });
+        if (fresh.ok) {
+          const mm = (await fresh.text()).match(/<script id="gateManifest" type="application\/json">([\s\S]*?)<\/script>/);
+          if (mm) Object.assign(M, JSON.parse(mm[1]));
+        }
+      } catch (_) {}
       const key = await deriveAesKey(code);
       const htmlEnc = await fetchWithProgress(M.html, () => {});
       let htmlGz;
